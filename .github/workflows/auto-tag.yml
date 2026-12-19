@@ -1,0 +1,47 @@
+name: Auto Generate Tag
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag-main
+  cancel-in-progress: false
+
+jobs:
+  create-tag:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Generate next version
+        run: |
+          git fetch --tags
+
+          LATEST_TAG=$(git tag --list |
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' |
+            sort -V | tail -1)
+
+          LATEST_TAG=${LATEST_TAG:-1.0.0}
+
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$LATEST_TAG"
+
+          NEW_TAG="$MAJOR.$MINOR.$((PATCH + 1))"
+
+          echo "Previous tag: $LATEST_TAG"
+          echo "New tag: $NEW_TAG"
+
+          git tag "$NEW_TAG"
+          git push origin "refs/tags/$NEW_TAG"
