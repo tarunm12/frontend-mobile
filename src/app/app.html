@@ -1,0 +1,396 @@
+@if (!user()) {
+  <main class="auth-page">
+    <section class="auth-aside">
+      <a class="brand" href="/" aria-label="Northstar home">
+        <span class="brand-mark">N</span>
+        <span>Northstar</span>
+      </a>
+      <div class="auth-intro">
+        <p class="eyebrow">YOUR MONEY, IN ONE PLACE</p>
+        <h1>A clearer view of your banking.</h1>
+        <p>Sign in to manage your accounts, review activity, and try the payment demos.</p>
+      </div>
+      <p class="aside-footnote">Learning project · Demo payments only</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <p class="eyebrow">{{ registering() ? 'GET STARTED' : 'WELCOME BACK' }}</p>
+        <h2>{{ registering() ? 'Create your account' : 'Sign in' }}</h2>
+        <p class="muted">
+          {{
+            registering()
+              ? 'Only the first user can register on this learning app.'
+              : 'Use your username and password to continue.'
+          }}
+        </p>
+
+        @if (errorMessage()) {
+          <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
+        }
+
+        <form [formGroup]="authForm" (ngSubmit)="submitAuth()" novalidate>
+          <label for="username">Username</label>
+          <input
+            id="username"
+            formControlName="username"
+            autocomplete="username"
+            minlength="3"
+            maxlength="32"
+            placeholder="e.g. alex.morgan"
+          />
+          @if (authForm.controls.username.touched && authForm.controls.username.invalid) {
+            <small class="field-error"
+              >Use 3–32 letters, numbers, dots, underscores or hyphens.</small
+            >
+          }
+
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            minlength="12"
+            maxlength="72"
+            [autocomplete]="registering() ? 'new-password' : 'current-password'"
+            placeholder="At least 12 characters"
+          />
+          @if (authForm.controls.password.touched && authForm.controls.password.invalid) {
+            <small class="field-error">Password must be 12–72 characters.</small>
+          }
+
+          <button class="button button-primary button-wide" type="submit" [disabled]="busy()">
+            {{ busy() ? 'Please wait…' : registering() ? 'Create first user' : 'Sign in' }}
+          </button>
+        </form>
+
+        <p class="auth-switch">
+          {{ registering() ? 'Already registered?' : 'New to this demo?' }}
+          <button class="text-button" type="button" (click)="toggleRegistration()">
+            {{ registering() ? 'Sign in' : 'Create the first user' }}
+          </button>
+        </p>
+        <p class="fine-print">
+          Passwords are stored as BCrypt hashes. This prototype is not for real banking.
+        </p>
+      </div>
+    </section>
+  </main>
+} @else {
+  <div class="dashboard-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Northstar home">
+        <span class="brand-mark">N</span>
+        <span>Northstar</span>
+      </a>
+
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span> Overview</a>
+        <a class="nav-link" href="#accounts"><span class="nav-icon">▣</span> Accounts</a>
+        <a class="nav-link" href="#activity"><span class="nav-icon">↗</span> Activity</a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="user-chip">
+          <span class="avatar">{{ user()?.slice(0, 1)?.toUpperCase() }}</span>
+          <span class="user-name">{{ user() }}</span>
+        </div>
+        <button class="nav-link logout-button" type="button" (click)="logout()" [disabled]="busy()">
+          <span class="nav-icon">↪</span> Sign out
+        </button>
+        <div class="demo-label"><span></span> Learning demo</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">PERSONAL BANKING</p>
+          <h1 id="overview">Good to see you, {{ user() }}</h1>
+        </div>
+        <div class="topbar-meta"><span class="secure-dot"></span> Secure session</div>
+      </header>
+
+      @if (errorMessage()) {
+        <div class="notice notice-error" role="alert">{{ errorMessage() }}</div>
+      }
+      @if (successMessage()) {
+        <div class="notice notice-success" role="status">{{ successMessage() }}</div>
+      }
+
+      <section class="summary-grid" aria-label="Account overview">
+        <article class="summary-card balance-card">
+          <div class="summary-heading">
+            <span>Total balance</span><span class="summary-symbol">$</span>
+          </div>
+          <p class="balance-value">{{ totalBalance() | currency: 'USD' : 'symbol' : '1.2-2' }}</p>
+          <p class="summary-caption">
+            Across {{ accounts().length }} {{ accounts().length === 1 ? 'account' : 'accounts' }}
+          </p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-heading">
+            <span>Active accounts</span><span class="summary-symbol">▣</span>
+          </div>
+          <p class="metric-value">{{ accounts().length }}</p>
+          <p class="summary-caption">Owned by your signed-in profile</p>
+        </article>
+        <article class="summary-card">
+          <div class="summary-heading">
+            <span>Recent activity</span><span class="summary-symbol">↗</span>
+          </div>
+          <p class="metric-value">{{ transactions().length }}</p>
+          <p class="summary-caption">For the selected account</p>
+        </article>
+      </section>
+
+      <section class="content-grid" id="accounts">
+        <article class="panel account-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">YOUR MONEY</p>
+              <h2>Accounts</h2>
+            </div>
+            @if (accounts().length > 0) {
+              <label class="sr-only" for="selected-account">Select account</label>
+              <select
+                id="selected-account"
+                class="select-compact"
+                [value]="selectedAccountId()"
+                (change)="selectAccount($event)"
+              >
+                @for (account of accounts(); track account.accountId) {
+                  <option [value]="account.accountId">
+                    {{ account.ownerName }} · {{ account.accountId.slice(-4) }}
+                  </option>
+                }
+              </select>
+            }
+          </div>
+
+          @if (accounts().length === 0) {
+            <div class="empty-state">
+              <span class="empty-icon">▣</span>
+              <h3>Start with your first account</h3>
+              <p>Create an account below to see your balance and transaction history.</p>
+            </div>
+          } @else {
+            @for (account of accounts(); track account.accountId) {
+              @if (account.accountId === selectedAccountId()) {
+                <div class="account-feature">
+                  <div class="account-identity">
+                    <span class="account-icon">▤</span>
+                    <div>
+                      <p class="account-name">{{ account.ownerName }}</p>
+                      <p class="account-number">Account ending {{ account.accountId.slice(-4) }}</p>
+                    </div>
+                  </div>
+                  <div class="account-balance">
+                    <span>Available balance</span>
+                    <strong>{{ account.balance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+                  </div>
+                </div>
+              }
+            }
+          }
+        </article>
+
+        <article class="panel activity-panel" id="activity">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">LATEST</p>
+              <h2>Transaction history</h2>
+            </div>
+            <span class="activity-count">{{ transactions().length }} items</span>
+          </div>
+
+          @if (transactions().length === 0) {
+            <div class="empty-state empty-activity">
+              <span class="empty-icon">↗</span>
+              <h3>No activity yet</h3>
+              <p>Deposits, withdrawals and payment demos will show here.</p>
+            </div>
+          } @else {
+            <div class="transaction-list">
+              @for (transaction of transactions(); track transaction.transactionId) {
+                <div class="transaction-row">
+                  <span class="transaction-icon" [class.incoming]="isCredit(transaction)">
+                    {{ isCredit(transaction) ? '↓' : '↑' }}
+                  </span>
+                  <div class="transaction-main">
+                    <strong>{{ transactionLabel(transaction) }}</strong>
+                    <span>
+                      {{
+                        transaction.recipient
+                          ? transaction.recipient
+                          : accountName(
+                              transaction.sourceAccountId === selectedAccountId()
+                                ? transaction.targetAccountId
+                                : transaction.sourceAccountId
+                            )
+                      }}
+                    </span>
+                  </div>
+                  <div class="transaction-amount">
+                    <strong [class.positive]="isCredit(transaction)">
+                      {{ isCredit(transaction) ? '+' : '−'
+                      }}{{ transaction.amount | currency: 'USD' : 'symbol' : '1.2-2' }}
+                    </strong>
+                    <span>{{ transaction.createdAt | date: 'MMM d, y · h:mm a' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      </section>
+
+      <section class="action-grid" aria-label="Account actions">
+        <article class="panel action-panel">
+          <div class="action-title">
+            <span class="action-icon">＋</span>
+            <div>
+              <p class="eyebrow">GET STARTED</p>
+              <h2>New account</h2>
+            </div>
+          </div>
+          <p class="panel-description">Add another account under your profile.</p>
+          <form [formGroup]="accountForm" (ngSubmit)="createAccount()">
+            <label for="owner-name">Account display name</label>
+            <input
+              id="owner-name"
+              formControlName="ownerName"
+              placeholder="e.g. Everyday checking"
+            />
+            <button class="button button-outline" type="submit" [disabled]="busy()">
+              Create account
+            </button>
+          </form>
+        </article>
+
+        <article class="panel action-panel">
+          <div class="action-title">
+            <span class="action-icon action-icon-green">↕</span>
+            <div>
+              <p class="eyebrow">ACCOUNT ACTION</p>
+              <h2>Deposit or withdraw</h2>
+            </div>
+          </div>
+          <p class="panel-description">Update the selected account's demo balance.</p>
+          <form [formGroup]="balanceForm" (ngSubmit)="changeBalance()">
+            <label for="balance-operation">Action</label>
+            <select id="balance-operation" formControlName="operation">
+              <option value="deposits">Deposit</option>
+              <option value="withdrawals">Withdraw</option>
+            </select>
+            <label for="balance-amount">Amount</label>
+            <input
+              id="balance-amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="amount"
+              placeholder="0.00"
+            />
+            <button
+              class="button button-outline"
+              type="submit"
+              [disabled]="busy() || !selectedAccountId()"
+            >
+              Submit
+            </button>
+          </form>
+        </article>
+
+        <article class="panel action-panel payment-panel">
+          <div class="action-title">
+            <span class="action-icon action-icon-purple">⇄</span>
+            <div>
+              <p class="eyebrow">PAYMENTS</p>
+              <h2>Send money</h2>
+            </div>
+          </div>
+          <p class="panel-description">
+            Try an internal transfer or a clearly marked rail simulation.
+          </p>
+          <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()">
+            <label for="payment-type">Payment type</label>
+            <select
+              id="payment-type"
+              [value]="paymentForm.controls.type.value"
+              (change)="paymentTypeChanged($event)"
+            >
+              <option value="A2A">A2A · Between my accounts</option>
+              <option value="P2P">P2P · Demo recipient</option>
+              <option value="ACH">ACH · Demo recipient</option>
+            </select>
+
+            <label for="payment-source">From account</label>
+            <select
+              id="payment-source"
+              [value]="paymentForm.controls.sourceAccountId.value"
+              (change)="selectPaymentSource($event)"
+              [disabled]="accounts().length === 0"
+            >
+              @for (account of accounts(); track account.accountId) {
+                <option [value]="account.accountId">
+                  {{ account.ownerName }} · {{ account.balance | currency: 'USD' }}
+                </option>
+              }
+            </select>
+
+            @if (paymentForm.controls.type.value === 'A2A') {
+              <label for="payment-target">To your account</label>
+              <select id="payment-target" formControlName="targetAccountId">
+                <option value="">Choose a destination</option>
+                @for (account of accounts(); track account.accountId) {
+                  @if (account.accountId !== paymentForm.controls.sourceAccountId.value) {
+                    <option [value]="account.accountId">
+                      {{ account.ownerName }} · {{ account.balance | currency: 'USD' }}
+                    </option>
+                  }
+                }
+              </select>
+              @if (accounts().length < 2) {
+                <small class="field-hint">Create another account to try an A2A transfer.</small>
+              }
+            } @else {
+              <label for="payment-recipient">Recipient label</label>
+              <input
+                id="payment-recipient"
+                formControlName="recipient"
+                maxlength="120"
+                placeholder="e.g. Rent or Jordan"
+              />
+              <small class="field-hint"
+                >Demo only: no external account details or real payment are used.</small
+              >
+            }
+
+            <label for="payment-amount">Amount</label>
+            <input
+              id="payment-amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="amount"
+              placeholder="0.00"
+            />
+            <button
+              class="button button-primary"
+              type="submit"
+              [disabled]="busy() || accounts().length === 0"
+            >
+              Review and submit demo
+            </button>
+          </form>
+        </article>
+      </section>
+
+      <footer class="page-footer">
+        <span>Northstar learning project</span>
+        <span>ACH and P2P are simulated; no real money moves.</span>
+      </footer>
+    </main>
+  </div>
+}
