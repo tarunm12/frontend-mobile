@@ -7,14 +7,14 @@ learning prototype, not a real banking app.
 
 - Node.js 20.19+ (or a supported newer LTS release)
 - npm
-- The [`banking-project`](../banking-project/README.md) API running on port 8080
+- The [`northstar-core`](https://github.com/tarunm12/northstar-core/blob/main/README.md) API running on port 8080
 
 ## Run locally
 
 Start the backend in one terminal:
 
 ```bash
-cd ../banking-project
+cd ../northstar-core
 mvn spring-boot:run
 ```
 
